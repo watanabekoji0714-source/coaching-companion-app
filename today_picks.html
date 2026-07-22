@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>今日のアクション</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card-bg: #ffffff; --text: #1f2430; --sub: #6b7280;
+    --accent: #2f3e54; --accent-soft: #eef0f3; --border: #e5e7eb;
+    --pink: #e88fb0; --nudge-bg: #faeeda; --nudge-text: #633806;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg); color: var(--text);
+    padding: 16px; padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom));
+    min-height: 100vh;
+  }
+  h1 { font-size: 18px; margin: 0; }
+  .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px; }
+  .badge { font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:#e6f1fb; color:#0c447c; }
+  button { background: var(--accent); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-size:14px; font-weight:600; cursor:pointer; }
+  button:disabled { background:#b9bec8; cursor:not-allowed; }
+  button.secondary { background: var(--accent-soft); color: var(--text); }
+  button.link { background:none; color:#0c447c; font-weight:600; padding:4px 0; text-decoration:underline; }
+
+  .card { background: var(--card-bg); border:1px solid var(--border); border-radius:16px; padding:18px; margin-bottom:14px; }
+  .trait-label { font-size:13px; font-weight:700; color:var(--sub); margin:14px 0 6px; }
+  .trait-label:first-child { margin-top:0; }
+  label.rule { display:flex; align-items:flex-start; gap:8px; padding:9px 0; border-bottom:1px solid var(--border); cursor:pointer; }
+  label.rule:last-child { border-bottom:none; }
+  label.rule input { margin-top:3px; width:18px; height:18px; flex-shrink:0; }
+  label.rule span { font-size:14px; line-height:1.5; }
+
+  .footer { display:flex; align-items:center; justify-content:space-between; margin-top:4px; padding-top:12px; border-top:1px solid var(--border); }
+  .footer span { font-size:13px; color:var(--sub); }
+
+  .nudge { background: var(--nudge-bg); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .nudge p { font-size:13px; font-weight:700; color: var(--nudge-text); margin:0 0 8px; }
+  .nudge .rule-item { font-size:12px; color:#5f5e5a; padding:2px 0; }
+
+  .counts-title { font-size:14px; font-weight:700; color:var(--sub); margin: 0 0 10px; }
+  .count-row { display:flex; align-items:center; gap:10px; margin-bottom:9px; }
+  .count-row .label { font-size:12px; color:var(--sub); width:110px; flex-shrink:0; }
+  .bar-bg { flex:1; height:8px; background:var(--bg); border-radius:4px; overflow:hidden; }
+  .bar-fill { height:100%; background:var(--pink); }
+  .count-row .num { font-size:12px; font-weight:700; width:20px; text-align:right; }
+
+  .setup-row { margin-bottom:14px; }
+  .setup-row label { font-size:13px; font-weight:600; display:block; margin-bottom:6px; }
+  select { width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); font-size:14px; background:#fff; }
+  .strength-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .strength-grid label { display:flex; align-items:center; gap:6px; font-size:13px; padding:6px; border-radius:6px; }
+  .type-toggle { display:flex; gap:8px; margin-bottom:14px; }
+  .type-toggle button { flex:1; background:var(--accent-soft); color:var(--text); }
+  .type-toggle button.active { background:var(--accent); color:#fff; }
+
+  .empty-note { font-size:13px; color:var(--sub); text-align:center; padding:20px; }
+  .done-banner { background:#e7f5ec; color:#1c6b3a; border-radius:10px; padding:12px 14px; font-size:13px; font-weight:600; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  footer.page-footer { margin-top:8px; font-size:12px; color:var(--sub); text-align:center; }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <h1>今日のアクション</h1>
+    </div>
+    <span class="badge" id="typeBadge"></span>
+  </div>
+
+  <!-- ===== 診断タイプ・資質未設定時のセットアップ画面 ===== -->
+  <div class="card" id="setupCard" style="display:none;">
+    <div class="type-toggle">
+      <button id="typeMbtiBtn" onclick="selectAssessmentType('mbti')">MBTI</button>
+      <button id="typeCsBtn" onclick="selectAssessmentType('clifton_strengths')">CliftonStrengths</button>
+    </div>
+
+    <div id="mbtiSetup" style="display:none;">
+      <div class="setup-row"><label>外向 - 内向</label>
+        <select id="sel-EI"><option value="E">外向(E)</option><option value="I">内向(I)</option></select>
+      </div>
+      <div class="setup-row"><label>感覚 - 直観</label>
+        <select id="sel-SN"><option value="S">感覚(S)</option><option value="N">直観(N)</option></select>
+      </div>
+      <div class="setup-row"><label>思考 - 感情</label>
+        <select id="sel-TF"><option value="T">思考(T)</option><option value="F">感情(F)</option></select>
+      </div>
+      <div class="setup-row"><label>判断 - 知覚</label>
+        <select id="sel-JP"><option value="J">判断(J)</option><option value="P">知覚(P)</option></select>
+      </div>
+    </div>
+
+    <div id="csSetup" style="display:none;">
+      <div class="setup-row">
+        <label>あなたの上位資質を選択してください(5〜10個推奨)</label>
+        <div class="strength-grid" id="strengthGrid"></div>
+      </div>
+    </div>
+
+    <button id="setupSaveBtn" onclick="saveSetup()" style="width:100%;">この内容で始める</button>
+  </div>
+
+  <!-- ===== メイン画面 ===== -->
+  <div id="mainView" style="display:none;">
+    <div class="done-banner" id="doneBanner" style="display:none;">
+      <span>✅ 今日はもう選択済みです(<span id="doneDate"></span>)。内容を変更する場合は選び直して保存できます。</span>
+      <button class="link" onclick="openSettings()">設定を変更</button>
+    </div>
+
+    <div class="card" id="nudgeCard" style="display:none;">
+      <div class="nudge" id="nudge">
+        <p id="nudge-text"></p>
+        <div id="nudge-rules"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="rule-list"></div>
+      <div class="footer">
+        <span><span id="sel-count">0</span> / 3 選択中</span>
+        <button id="submit-btn" onclick="submitDay()" disabled>今日の3つを決める</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="counts-title">資質別カウント(選択した回数)</div>
+      <div id="counts-panel"></div>
+    </div>
+
+    <div class="card" style="text-align:center;">
+      <p style="font-size:13px; color:var(--sub); margin:0 0 10px;">実行できたかどうかは、1日の終わりにフォームで記録してください。</p>
+      <button class="secondary" id="formLinkBtn" onclick="openRecordForm()">📝 実行結果を記録する</button>
+      <div style="margin-top:10px;"><button class="link" onclick="openSettings()">診断タイプ・資質を変更する</button></div>
+    </div>
+  </div>
+
+  <footer class="page-footer">選んだ3つは資質別カウントに積み上げられ、偏りがあれば提案が表示されます。</footer>
+
+<script>
+const PROFILE_KEY = 'coachingProfile';       // { assessmentType, traits: [...] }
+const COUNTS_KEY = 'coachingTraitCounts';    // { [traitId]: number }
+const HISTORY_KEY = 'coachingPickHistory';   // [{ date, traits: [...], ruleIds: [...] }]
+const DAILY_PICK_COUNT = 3;
+const IMBALANCE_MIN_TOTAL = 5;   // この件数以上たまったら偏り判定を始める
+const IMBALANCE_RATIO = 0.5;     // 平均の何%未満を「偏り」とみなすか
+
+let mbtiData = null;
+let csData = null;
+let pool = [];       // [{id, trait, text}]
+let selected = [];   // [{id, trait}]
+let traitCounts = {};
+let todayStr = new Date().toISOString().slice(0, 10);
+
+function loadJSON(path) {
+  return fetch(path).then(r => {
+    if (!r.ok) throw new Error('failed to load ' + path);
+    return r.json();
+  });
+}
+
+function getProfile() {
+  try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch (e) { return null; }
+}
+function saveProfile(p) { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); }
+function getCounts() {
+  try { return JSON.parse(localStorage.getItem(COUNTS_KEY) || '{}'); } catch (e) { return {}; }
+}
+function saveCounts(c) { localStorage.setItem(COUNTS_KEY, JSON.stringify(c)); }
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (e) { return []; }
+}
+function saveHistory(h) { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); }
+function getProjects() {
+  try { return JSON.parse(localStorage.getItem('coachingProjects') || '[]'); } catch (e) { return []; }
+}
+
+// ================= セットアップ画面 =================
+function selectAssessmentType(type) {
+  document.getElementById('typeMbtiBtn').classList.toggle('active', type === 'mbti');
+  document.getElementById('typeCsBtn').classList.toggle('active', type === 'clifton_strengths');
+  document.getElementById('mbtiSetup').style.display = type === 'mbti' ? 'block' : 'none';
+  document.getElementById('csSetup').style.display = type === 'clifton_strengths' ? 'block' : 'none';
+  document.getElementById('setupSaveBtn').dataset.type = type;
+}
+
+function buildStrengthGrid() {
+  const el = document.getElementById('strengthGrid');
+  el.innerHTML = csData.strengths.map(s =>
+    `<label><input type="checkbox" value="${s.id}"> ${s.name_ja}</label>`
+  ).join('');
+}
+
+function saveSetup() {
+  const type = document.getElementById('setupSaveBtn').dataset.type || 'mbti';
+  let traits = [];
+  if (type === 'mbti') {
+    traits = [
+      document.getElementById('sel-EI').value,
+      document.getElementById('sel-SN').value,
+      document.getElementById('sel-TF').value,
+      document.getElementById('sel-JP').value,
+    ];
+  } else {
+    traits = Array.from(document.querySelectorAll('#strengthGrid input:checked')).map(cb => cb.value);
+    if (traits.length < 3) { alert('資質を3つ以上選んでください。'); return; }
+  }
+  saveProfile({ assessmentType: type, traits });
+  initMain();
+}
+
+function openSettings() {
+  document.getElementById('mainView').style.display = 'none';
+  document.getElementById('setupCard').style.display = 'block';
+  const profile = getProfile();
+  if (profile) {
+    selectAssessmentType(profile.assessmentType);
+    if (profile.assessmentType === 'mbti') {
+      const [ei, sn, tf, jp] = profile.traits;
+      document.getElementById('sel-EI').value = ei;
+      document.getElementById('sel-SN').value = sn;
+      document.getElementById('sel-TF').value = tf;
+      document.getElementById('sel-JP').value = jp;
+    } else {
+      document.querySelectorAll('#strengthGrid input').forEach(cb => {
+        cb.checked = profile.traits.includes(cb.value);
+      });
+    }
+  } else {
+    selectAssessmentType('mbti');
+  }
+}
+
+// ================= プール構築 =================
+function traitName(traitId) {
+  if (mbtiData) {
+    const t = mbtiData.traits.find(x => x.id === traitId);
+    if (t) return t.name_ja;
+  }
+  if (csData) {
+    const s = csData.strengths.find(x => x.id === traitId);
+    if (s) return s.name_ja;
+  }
+  return traitId;
+}
+
+function buildPool(profile) {
+  pool = [];
+  const source = profile.assessmentType === 'mbti' ? mbtiData.traits : csData.strengths;
+  profile.traits.forEach(traitId => {
+    const t = source.find(x => x.id === traitId);
+    if (!t) return;
+    t.rules.forEach((r, i) => {
+      pool.push({ id: `${traitId}-${i + 1}`, trait: traitId, text: r });
+    });
+  });
+}
+
+function buildRuleListHTML() {
+  const el = document.getElementById('rule-list');
+  const profile = getProfile();
+  let html = '';
+  profile.traits.forEach(traitId => {
+    const rules = pool.filter(r => r.trait === traitId);
+    if (!rules.length) return;
+    html += `<p class="trait-label">${traitName(traitId)}</p>`;
+    rules.forEach(r => {
+      const checked = selected.some(s => s.id === r.id) ? 'checked' : '';
+      html += `<label class="rule">
+        <input type="checkbox" class="rule-checkbox" id="cb-${r.id}" ${checked} onchange="toggle('${r.id}','${r.trait}',this.checked)">
+        <span>${r.text}</span>
+      </label>`;
+    });
+  });
+  el.innerHTML = html;
+}
+
+function toggle(id, trait, checked) {
+  if (checked) {
+    if (selected.length >= DAILY_PICK_COUNT) { document.getElementById('cb-' + id).checked = false; return; }
+    selected.push({ id, trait });
+  } else {
+    selected = selected.filter(s => s.id !== id);
+  }
+  updateFooter();
+}
+
+function updateFooter() {
+  document.getElementById('sel-count').textContent = selected.length;
+  document.getElementById('submit-btn').disabled = selected.length !== DAILY_PICK_COUNT;
+  document.querySelectorAll('.rule-checkbox').forEach(cb => {
+    const id = cb.id.replace('cb-', '');
+    cb.disabled = (!cb.checked && selected.length >= DAILY_PICK_COUNT);
+  });
+}
+
+// ================= 記録・カウント =================
+function submitDay() {
+  if (selected.length !== DAILY_PICK_COUNT) return;
+
+  const history = getHistory();
+  const existingIdx = history.findIndex(h => h.date === todayStr);
+  const counts = getCounts();
+
+  // 同日に再送信した場合は、前回分のカウントを差し引いてから今回分を加算する
+  if (existingIdx >= 0) {
+    history[existingIdx].traits.forEach(t => { counts[t] = Math.max(0, (counts[t] || 0) - 1); });
+    history.splice(existingIdx, 1);
+  }
+
+  const traitsPicked = selected.map(s => s.trait);
+  traitsPicked.forEach(t => { counts[t] = (counts[t] || 0) + 1; });
+  history.push({ date: todayStr, traits: traitsPicked, ruleIds: selected.map(s => s.id) });
+
+  saveCounts(counts);
+  saveHistory(history);
+  traitCounts = counts;
+
+  renderDoneBanner();
+  renderCounts();
+  checkImbalance();
+}
+
+function renderDoneBanner() {
+  const history = getHistory();
+  const todayEntry = history.find(h => h.date === todayStr);
+  const banner = document.getElementById('doneBanner');
+  if (todayEntry) {
+    document.getElementById('doneDate').textContent = todayStr;
+    banner.style.display = 'flex';
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+function renderCounts() {
+  const profile = getProfile();
+  const el = document.getElementById('counts-panel');
+  const relevant = profile.traits;
+  const max = Math.max(1, ...relevant.map(t => traitCounts[t] || 0));
+  el.innerHTML = relevant.map(t => {
+    const c = traitCounts[t] || 0;
+    const pct = Math.round((c / max) * 100);
+    return `<div class="count-row">
+      <span class="label">${traitName(t)}</span>
+      <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;"></div></div>
+      <span class="num">${c}</span>
+    </div>`;
+  }).join('');
+}
+
+function checkImbalance() {
+  const profile = getProfile();
+  const relevant = profile.traits;
+  const total = relevant.reduce((s, t) => s + (traitCounts[t] || 0), 0);
+  const nudgeCard = document.getElementById('nudgeCard');
+  if (total < IMBALANCE_MIN_TOTAL) { nudgeCard.style.display = 'none'; return; }
+
+  const avg = total / relevant.length;
+  let weakest = null, weakestCount = Infinity;
+  relevant.forEach(t => {
+    const c = traitCounts[t] || 0;
+    if (c < weakestCount) { weakestCount = c; weakest = t; }
+  });
+
+  if (weakest !== null && weakestCount < avg * IMBALANCE_RATIO) {
+    nudgeCard.style.display = 'block';
+    document.getElementById('nudge-text').textContent =
+      `最近「${traitName(weakest)}」のアクションが少なめです。今日はこれを試してみませんか？`;
+    const rules = pool.filter(r => r.trait === weakest);
+    document.getElementById('nudge-rules').innerHTML =
+      rules.map(r => `<div class="rule-item">・${r.text}</div>`).join('');
+  } else {
+    nudgeCard.style.display = 'none';
+  }
+}
+
+// ================= フォーム連携 =================
+function openRecordForm() {
+  const projects = getProjects();
+  const formUrl = (projects[0] && projects[0].formUrl) || null;
+  if (formUrl) {
+    window.open(formUrl, '_blank');
+  } else {
+    alert('記録用Googleフォームの設定がまだありません。docs/google_form_setup.md の手順でフォームを作成し、設定画面(index.html)からフォームURLを登録してください。');
+  }
+}
+
+// ================= 初期化 =================
+function initMain() {
+  const profile = getProfile();
+  document.getElementById('setupCard').style.display = 'none';
+  document.getElementById('mainView').style.display = 'block';
+  document.getElementById('typeBadge').textContent =
+    profile.assessmentType === 'mbti' ? profile.traits.join('') : `資質${profile.traits.length}個`;
+
+  buildPool(profile);
+  traitCounts = getCounts();
+
+  const history = getHistory();
+  const todayEntry = history.find(h => h.date === todayStr);
+  selected = todayEntry ? todayEntry.ruleIds.map(id => ({ id, trait: id.split('-')[0] })) : [];
+
+  buildRuleListHTML();
+  updateFooter();
+  renderDoneBanner();
+  renderCounts();
+  checkImbalance();
+}
+
+async function boot() {
+  try {
+    [mbtiData, csData] = await Promise.all([
+      loadJSON('mbti_action_mapping.json'),
+      loadJSON('strength_action_mapping.json'),
+    ]);
+  } catch (e) {
+    document.body.innerHTML = '<div class="empty-note">データの読み込みに失敗しました。ローカルサーバー経由(例: python3 -m http.server)で開いてください。file:// では動作しません。</div>';
+    return;
+  }
+  buildStrengthGrid();
+
+  const profile = getProfile();
+  if (profile) {
+    initMain();
+  } else {
+    document.getElementById('setupCard').style.display = 'block';
+    selectAssessmentType('mbti');
+  }
+}
+
+window.addEventListener('DOMContentLoaded', boot);
+
+// ================= フリックでタブ切り替え(親のindex.htmlに通知) =================
+(function () {
+  let startX = 0, startY = 0, tracking = false;
+  const THRESHOLD = 60;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    tracking = true;
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    if (Math.abs(dx) > THRESHOLD && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      try {
+        window.parent.postMessage({ source: 'coachingpanel', type: 'swipe', direction: dx < 0 ? 'left' : 'right' }, window.location.origin);
+      } catch (e) {}
+    }
+  }, { passive: true });
+})();
+</script>
+</body>
+</html>

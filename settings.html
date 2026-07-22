@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>設定</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card-bg: #ffffff; --text: #1f2430; --sub: #6b7280;
+    --accent: #2f3e54; --accent-soft: #eef0f3; --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg); color: var(--text);
+    padding: 16px; padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom));
+    min-height: 100vh;
+  }
+  h1 { font-size: 18px; margin: 0 0 14px; }
+  .card { background: var(--card-bg); border:1px solid var(--border); border-radius:16px; padding:18px; margin-bottom:14px; }
+  .field { margin-bottom:14px; }
+  .field label { display:block; font-size:13px; font-weight:600; margin-bottom:6px; }
+  .field .hint { font-size:12px; color:var(--sub); margin-top:4px; }
+  input[type=text] { width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); font-size:14px; }
+  button { background: var(--accent); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-size:14px; font-weight:600; cursor:pointer; }
+  button.secondary { background: var(--accent-soft); color: var(--text); }
+  button.danger { background:#fdeceb; color:#b3261e; }
+  .status { font-size:13px; margin-top:10px; display:none; }
+  .status.show { display:block; }
+  .section-title { font-size:14px; font-weight:700; color:var(--sub); margin:0 0 10px; }
+</style>
+</head>
+<body>
+  <h1>⚙️ 設定</h1>
+
+  <div class="card">
+    <div class="section-title">データ連携</div>
+    <div class="field">
+      <label>成長記録用スプレッドシートURL</label>
+      <input type="text" id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/xxxx/edit#gid=0">
+      <div class="hint">相棒(木)の育成グラフはここに登録したシートを読み込みます。docs/google_form_setup.md 手順1で作成したシートのURL。</div>
+    </div>
+    <div class="field">
+      <label>今日の実行結果を記録するGoogleフォームURL</label>
+      <input type="text" id="formUrl" placeholder="https://docs.google.com/forms/d/xxxx/viewform">
+      <div class="hint">「今日のアクション」タブの「実行結果を記録する」ボタンの遷移先。docs/google_form_setup.md 手順4で取得したURL。</div>
+    </div>
+    <button onclick="saveProjectSettings()">保存する</button>
+    <div class="status" id="saveStatus"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">診断タイプ・資質</div>
+    <p style="font-size:13px; color:var(--sub); margin:0 0 10px;">MBTI/CliftonStrengthsの選び直しは「今日のアクション」タブの「診断タイプ・資質を変更する」から行えます。ここではリセットのみ行えます。</p>
+    <button class="danger" onclick="resetProfile()">診断結果をリセットする</button>
+    <div class="status" id="resetStatus"></div>
+  </div>
+
+<script>
+function getProjects() {
+  try { return JSON.parse(localStorage.getItem('coachingProjects') || '[]'); } catch (e) { return []; }
+}
+function saveProjects(list) { localStorage.setItem('coachingProjects', JSON.stringify(list)); }
+
+function loadCurrent() {
+  const projects = getProjects();
+  const p = projects[0] || {};
+  document.getElementById('sheetUrl').value = p.sheetUrl || '';
+  document.getElementById('formUrl').value = p.formUrl || '';
+}
+
+function saveProjectSettings() {
+  const sheetUrl = document.getElementById('sheetUrl').value.trim();
+  const formUrl = document.getElementById('formUrl').value.trim();
+  saveProjects([{ name: '自分', sheetUrl, formUrl }]);
+  const status = document.getElementById('saveStatus');
+  status.textContent = '保存しました。';
+  status.classList.add('show');
+  setTimeout(() => status.classList.remove('show'), 2500);
+}
+
+function resetProfile() {
+  if (!confirm('診断タイプ・資質の設定を削除します。よろしいですか？(資質別カウントや記録履歴は削除されません)')) return;
+  localStorage.removeItem('coachingProfile');
+  const status = document.getElementById('resetStatus');
+  status.textContent = 'リセットしました。「今日のアクション」タブを開くと再設定画面が表示されます。';
+  status.classList.add('show');
+}
+
+window.addEventListener('DOMContentLoaded', loadCurrent);
+</script>
+</body>
+</html>
