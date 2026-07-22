@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>相棒の木（強み習慣キャラクター）</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card-bg: #ffffff; --text: #1f2430; --sub: #6b7280;
+    --green: #2e8b57; --yellow: #d9a441; --red: #d64545; --border: #e5e7eb; --pink: #e88fb0;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--text); padding:16px; padding-top:max(16px, env(safe-area-inset-top)); padding-bottom:max(16px, env(safe-area-inset-bottom)); box-sizing:border-box; min-height:100vh; }
+  .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px; }
+  h1 { font-size:20px; margin:0; }
+  .status-line { font-size:13px; color:var(--sub); margin-top:2px; }
+  button { background:#2f3e54; color:white; border:none; border-radius:8px; padding:10px 16px; font-size:14px; cursor:pointer; }
+  button.secondary { background:#eef0f3; color:var(--text); }
+
+  .stage-card { background:var(--card-bg); border:1px solid var(--border); border-radius:18px; padding:24px 18px; text-align:center; margin-bottom:16px; position:relative; overflow:hidden; }
+  .mascot-wrap { position:relative; width:200px; height:250px; margin:0 auto 10px auto; border-radius:16px; overflow:hidden; background:#1f2430; }
+  .mascot-img { width:100%; height:100%; object-fit:cover; object-position:top center; display:block; transition:opacity 0.25s ease; transform-origin:center bottom; }
+  .mood-badge { position:absolute; top:6px; right:6px; font-size:30px; filter:drop-shadow(0 1px 3px rgba(0,0,0,0.5)); }
+  .sparkle { position:absolute; inset:0; pointer-events:none; }
+
+  @keyframes mascotBreathe {
+    0%, 100% { transform:scale(1) translateY(0); }
+    50% { transform:scale(1.015) translateY(-2px); }
+  }
+  @keyframes mascotBounceHappy {
+    0%, 100% { transform:translateY(0) rotate(0deg); }
+    20% { transform:translateY(-8px) rotate(-2deg); }
+    40% { transform:translateY(0) rotate(2deg); }
+    60% { transform:translateY(-4px) rotate(-1deg); }
+    80% { transform:translateY(0) rotate(1deg); }
+  }
+  @keyframes mascotDroopSad {
+    0%, 100% { transform:translateY(0) scale(1); }
+    50% { transform:translateY(3px) scale(0.985); }
+  }
+  @keyframes mascotPop {
+    0% { transform:scale(0.86); }
+    55% { transform:scale(1.07); }
+    100% { transform:scale(1); }
+  }
+  .mascot-img.mood-neutral { animation:mascotBreathe 3.2s ease-in-out infinite; }
+  .mascot-img.mood-happy { animation:mascotBounceHappy 1.1s ease-in-out infinite; }
+  .mascot-img.mood-sad { animation:mascotDroopSad 3.6s ease-in-out infinite; }
+  .mascot-wrap.pop { animation:mascotPop 0.45s cubic-bezier(.34,1.56,.64,1); }
+  @media (prefers-reduced-motion: reduce) {
+    .mascot-img, .mascot-wrap.pop { animation:none !important; }
+  }
+  .sparkle span { position:absolute; font-size:18px; opacity:0; animation:sparkle 1.6s ease-in-out infinite; }
+  @keyframes sparkle { 0%{opacity:0; transform:translateY(6px) scale(0.6);} 40%{opacity:1; transform:translateY(-6px) scale(1);} 100%{opacity:0; transform:translateY(-16px) scale(0.6);} }
+
+  .level-title { font-size:15px; color:var(--sub); margin-top:4px; }
+  .level-num { font-size:24px; font-weight:700; margin:2px 0; }
+  .xp-track { width:100%; max-width:320px; height:14px; background:#eceef1; border-radius:7px; overflow:hidden; margin:12px auto 6px auto; }
+  .xp-fill { height:100%; border-radius:7px; background:linear-gradient(90deg, var(--pink), #f5b8cf); transition:width 0.4s ease; }
+  .xp-sub { font-size:12px; color:var(--sub); }
+  .mood-line { font-size:14px; margin-top:10px; font-weight:600; }
+
+  .stats-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px; margin-bottom:16px; }
+  .stat-card { background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; }
+  .stat-card .num { font-size:20px; font-weight:700; }
+  .stat-card .label { font-size:12px; color:var(--sub); margin-top:2px; }
+
+  h2.section-title { font-size:15px; margin:24px 0 10px 0; color:var(--sub); }
+  .history-item { display:flex; align-items:center; gap:10px; background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:6px; font-size:13px; }
+  .history-item .icon { font-size:18px; width:24px; text-align:center; }
+  .history-item .meta { color:var(--sub); font-size:12px; }
+  .empty-note { font-size:13px; color:var(--sub); text-align:center; padding:20px; }
+  .source-note { font-size:12px; color:var(--sub); text-align:center; margin-top:4px; }
+  footer { margin-top:20px; font-size:12px; color:var(--sub); text-align:center; }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <h1>🌳 相棒の木</h1>
+      <div class="status-line" id="statusLine">読み込み中...</div>
+    </div>
+    <div><button class="secondary" id="reloadBtn">🔄 リロード</button></div>
+  </div>
+
+  <div class="stage-card">
+    <div class="mascot-wrap" id="mascotWrap">
+      <div class="mood-badge" id="moodBadge"></div>
+      <div class="sparkle" id="sparkleLayer"></div>
+      <img class="mascot-img mood-neutral" id="mascotImg" src="character_assets/tree-neutral.png" alt="相棒の木">
+    </div>
+    <div class="level-title" id="stageTitle">–</div>
+    <div class="level-num" id="levelNum">Lv. –</div>
+    <div class="xp-track"><div class="xp-fill" id="xpFill" style="width:0%"></div></div>
+    <div class="xp-sub" id="xpSub">–</div>
+    <div class="mood-line" id="moodLine">–</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="num" id="totalXpNum">–</div><div class="label">通算ポイント</div></div>
+    <div class="stat-card"><div class="num" id="streakNum">–</div><div class="label">満点日 連続</div></div>
+    <div class="stat-card"><div class="num" id="dayCountNum">–</div><div class="label">集計対象日数</div></div>
+  </div>
+
+  <h2 class="section-title">最近の記録</h2>
+  <div id="historyList"></div>
+  <div class="source-note" id="sourceNote"></div>
+
+  <footer>ポイントは「その日選んだ3つのうち何個実行できたか」から計算しています。</footer>
+
+<script>
+// ================= プロジェクト管理（共通仕様・読み取りのみ使用） =================
+const PROJECTS_KEY = 'coachingProjects';
+
+function loadProjects() {
+  try { return JSON.parse(localStorage.getItem(PROJECTS_KEY) || '[]'); } catch (e) { return []; }
+}
+
+// ================= 汎用ユーティリティ =================
+function toNumber(v) {
+  if (v == null) return NaN;
+  const cleaned = String(v).replace(/[¥,%\s]/g, '');
+  const n = parseFloat(cleaned);
+  return isNaN(n) ? NaN : n;
+}
+function parseDateInfo(v) {
+  if (!v) return null;
+  const s = String(v).trim();
+  const gv = s.match(/^Date\((\d+),(\d+),(\d+)/);
+  if (gv) return { date: new Date(parseInt(gv[1]), parseInt(gv[2]), parseInt(gv[3])) };
+  const dm = s.match(/^(\d{1,2})[\/\-月](\d{1,2})/);
+  if (dm) { const now = new Date(); return { date: new Date(now.getFullYear(), parseInt(dm[1], 10) - 1, parseInt(dm[2], 10)) }; }
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return { date: new Date(d.getFullYear(), d.getMonth(), d.getDate()) };
+  return null;
+}
+function parseSheetUrl(input) {
+  const idMatch = input.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  const gidMatch = input.match(/[?#&]gid=(\d+)/);
+  if (!idMatch) return null;
+  return { id: idMatch[1], gid: gidMatch ? gidMatch[1] : '0' };
+}
+function loadViaJSONP(sheetId, gid) {
+  return new Promise((resolve, reject) => {
+    const cbName = 'gvizCallback_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    let done = false;
+    const script = document.createElement('script');
+    function cleanup() { delete window[cbName]; if (script.parentNode) script.parentNode.removeChild(script); clearTimeout(timer); }
+    window[cbName] = function (response) {
+      if (done) return; done = true; cleanup();
+      try {
+        if (!response || !response.table || !response.table.rows) { reject(new Error('形式エラー')); return; }
+        const rows = response.table.rows.map(r => (r.c || []).map(cell => {
+          if (!cell) return '';
+          if (cell.f !== undefined && cell.f !== null) return cell.f;
+          if (cell.v !== undefined && cell.v !== null) return cell.v;
+          return '';
+        }));
+        resolve(rows);
+      } catch (e) { reject(e); }
+    };
+    const timer = setTimeout(() => { if (done) return; done = true; cleanup(); reject(new Error('タイムアウト')); }, 12000);
+    script.onerror = function () { if (done) return; done = true; cleanup(); reject(new Error('読み込み失敗')); };
+    script.src = 'https://docs.google.com/spreadsheets/d/' + sheetId + '/gviz/tq?gid=' + gid + '&tqx=responseHandler:' + cbName;
+    document.head.appendChild(script);
+  });
+}
+
+// 想定シート列: A=日付, B=その日実行できた数(0〜3), C=メモ(任意)
+const COL = { date: 0, ruleCount: 1, note: 2 };
+const MAX_RULE_COUNT = 3; // 1日に選ぶルール数
+
+function makeDemoRow(date, ruleCount, note) {
+  const r = new Array(3).fill('');
+  r[COL.date] = date;
+  r[COL.ruleCount] = ruleCount;
+  if (note) r[COL.note] = note;
+  return r;
+}
+const DEMO_ROWS = [
+  { project: 'サンプル', r: makeDemoRow('7/14', 3) },
+  { project: 'サンプル', r: makeDemoRow('7/15', 2) },
+  { project: 'サンプル', r: makeDemoRow('7/16', 0, '忙しくて未実行') },
+  { project: 'サンプル', r: makeDemoRow('7/18', 3) },
+];
+
+// ================= 育成ロジック(FX版から移植・数値のみ調整) =================
+const LEVEL_XP = 21; // 1レベルに必要なポイント(満点3pt×7日を目安)
+
+// 進化ステージ(レベル帯ごとに5段階。「強みの木」が育っていくストーリー)
+const STAGES = [
+  { key: 'sprout',      title: '双葉',      minLevel: 1 },
+  { key: 'sapling',     title: '若木',      minLevel: 5 },
+  { key: 'fullfledged', title: '一人前の木', minLevel: 15 },
+  { key: 'bigtree',     title: '大木',      minLevel: 30 },
+  { key: 'ancient',     title: '巨木',      minLevel: 50 },
+];
+
+function stageInfoFor(level) {
+  let current = STAGES[0];
+  for (const s of STAGES) {
+    if (level >= s.minLevel) current = s;
+  }
+  return current;
+}
+
+// 気分(3パターン)。moodKeyは画像ファイル名に使う
+const MOODS = {
+  happy: { key: 'happy', badge: '✨', line: '元気いっぱい！今日選んだ3つを全部実行できました。' },
+  sad: { key: 'sad', badge: '🌧️', line: 'しょんぼり…明日また記録すると元気を取り戻します。' },
+  neutral: { key: 'neutral', badge: '💭', line: '考え中。この調子で続けましょう。' },
+};
+
+function mascotImageSrc(stageKey, moodKey) {
+  return `character_assets/tree-${stageKey}-${moodKey}.png`;
+}
+// 該当ステージの画像がまだ用意されていない場合のフォールバック(汎用3枚)
+function mascotImageFallback(moodKey) {
+  return `character_assets/tree-${moodKey}.png`;
+}
+
+function computeStreak(sortedRows) {
+  // sortedRows: 日付昇順。末尾から遡って満点(MAX_RULE_COUNT)が何日連続しているか
+  let streak = 0;
+  for (let i = sortedRows.length - 1; i >= 0; i--) {
+    if (sortedRows[i].ruleCount === MAX_RULE_COUNT) streak++;
+    else break;
+  }
+  return streak;
+}
+
+// ================= メイン =================
+async function loadData() {
+  const statusLine = document.getElementById('statusLine');
+  const projects = loadProjects().filter(p => p.sheetUrl);
+  const sourceNote = document.getElementById('sourceNote');
+
+  if (!projects.length) {
+    statusLine.textContent = 'プロジェクト未設定のためサンプルデータ表示中';
+    sourceNote.textContent = '（プロジェクト管理でスプレッドシートURLを登録すると実データに切り替わります）';
+    render(DEMO_ROWS);
+    return;
+  }
+
+  statusLine.textContent = '全プロジェクトのデータを集計中...';
+  const results = await Promise.allSettled(projects.map(async (p) => {
+    const parsed = parseSheetUrl(p.sheetUrl);
+    if (!parsed) throw new Error('URL形式エラー');
+    const raw = await loadViaJSONP(parsed.id, parsed.gid);
+    const rows = raw.filter((r, i) => !(i === 0 && /日付/.test(String(r[0] || ''))));
+    return rows.filter(r => r[COL.date]).map(r => ({ project: p.name, r }));
+  }));
+
+  let combined = [];
+  let okCount = 0;
+  const failedNames = [];
+  results.forEach((res, i) => {
+    if (res.status === 'fulfilled') { combined = combined.concat(res.value); okCount++; }
+    else failedNames.push(projects[i].name);
+  });
+
+  if (!combined.length) {
+    statusLine.textContent = '実データを取得できなかったためサンプルデータ表示中';
+    sourceNote.textContent = failedNames.length ? `取得失敗: ${failedNames.join('、')}` : '';
+    render(DEMO_ROWS);
+    return;
+  }
+
+  statusLine.textContent = `${okCount}件のプロジェクトから集計 最終更新: ${new Date().toLocaleString('ja-JP')}`;
+  sourceNote.textContent = failedNames.length ? `一部取得失敗: ${failedNames.join('、')}` : `集計対象: ${projects.filter(p=>!failedNames.includes(p.name)).map(p=>p.name).join('、')}`;
+  render(combined);
+}
+
+function render(combined) {
+  const parsed = combined.map(x => {
+    const ruleCount = toNumber(x.r[COL.ruleCount]);
+    const note = (x.r[COL.note] || '').trim();
+    const dInfo = parseDateInfo(x.r[COL.date]);
+    return { project: x.project, ruleCount: isNaN(ruleCount) ? null : ruleCount, note, dInfo };
+  }).filter(x => x.ruleCount !== null && x.dInfo);
+
+  parsed.sort((a, b) => a.dInfo.date - b.dInfo.date);
+
+  const totalXp = parsed.reduce((s, x) => s + x.ruleCount, 0);
+  const level = Math.max(1, Math.floor(totalXp / LEVEL_XP) + 1);
+  const xpInLevel = totalXp % LEVEL_XP;
+  const xpRatio = xpInLevel / LEVEL_XP;
+
+  const stageInfo = stageInfoFor(level);
+
+  document.getElementById('levelNum').textContent = `Lv. ${level}`;
+  document.getElementById('stageTitle').textContent = stageInfo.title;
+  document.getElementById('xpFill').style.width = `${Math.max(2, xpRatio * 100)}%`;
+  document.getElementById('xpSub').textContent = `${xpInLevel} / ${LEVEL_XP} pt（次のレベルまで ${LEVEL_XP - xpInLevel}pt）`;
+  document.getElementById('totalXpNum').textContent = `${totalXp}pt`;
+  document.getElementById('dayCountNum').textContent = `${parsed.length}日`;
+
+  const streak = computeStreak(parsed);
+  document.getElementById('streakNum').textContent = `${streak}日`;
+
+  const latest = parsed[parsed.length - 1];
+  const moodBadge = document.getElementById('moodBadge');
+  const moodLine = document.getElementById('moodLine');
+  const mascotImg = document.getElementById('mascotImg');
+  const mascotWrap = document.getElementById('mascotWrap');
+  const sparkleLayer = document.getElementById('sparkleLayer');
+  sparkleLayer.innerHTML = '';
+
+  function setMood(moodKey) {
+    const mood = MOODS[moodKey];
+    moodBadge.textContent = mood.badge;
+    moodLine.textContent = latest ? mood.line : 'まだ記録がありません。';
+
+    // まずステージ別の画像を試し、404なら既存の汎用3枚にフォールバックする
+    const primarySrc = mascotImageSrc(stageInfo.key, mood.key);
+    const fallbackSrc = mascotImageFallback(mood.key);
+    mascotImg.onerror = function () {
+      mascotImg.onerror = null; // フォールバックでもエラーになったら無限ループしないように
+      mascotImg.src = fallbackSrc;
+    };
+    mascotImg.src = primarySrc;
+
+    mascotImg.classList.remove('mood-neutral', 'mood-happy', 'mood-sad');
+    mascotImg.classList.add('mood-' + mood.key);
+    // 気分が切り替わった瞬間のポップ演出
+    mascotWrap.classList.remove('pop');
+    void mascotWrap.offsetWidth;
+    mascotWrap.classList.add('pop');
+  }
+
+  if (!latest) {
+    setMood('neutral');
+  } else if (latest.ruleCount === 0) {
+    setMood('sad');
+  } else if (latest.ruleCount === MAX_RULE_COUNT) {
+    setMood('happy');
+    sparkleLayer.innerHTML = '<span style="left:20%;top:10%;animation-delay:0s;">✨</span><span style="left:70%;top:15%;animation-delay:0.4s;">✨</span><span style="left:45%;top:5%;animation-delay:0.8s;">⭐</span>';
+  } else {
+    setMood('neutral');
+  }
+
+  const historyList = document.getElementById('historyList');
+  const recent = parsed.slice(-5).reverse();
+  if (!recent.length) {
+    historyList.innerHTML = '<div class="empty-note">記録がまだありません。</div>';
+  } else {
+    historyList.innerHTML = recent.map(x => {
+      const icon = x.ruleCount === 0 ? '🌧️' : x.ruleCount === MAX_RULE_COUNT ? '✨' : '💭';
+      const dateStr = `${x.dInfo.date.getMonth() + 1}/${x.dInfo.date.getDate()}`;
+      return `<div class="history-item"><span class="icon">${icon}</span><div><div>${dateStr}　${escapeHtml(x.project)}</div><div class="meta">実行 ${x.ruleCount}/${MAX_RULE_COUNT}　+${x.ruleCount}pt${x.note ? '　' + escapeHtml(x.note) : ''}</div></div></div>`;
+    }).join('');
+  }
+}
+
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('reloadBtn').addEventListener('click', loadData);
+  loadData();
+});
+
+// ================= フリックでタブ切り替え(親のindex.htmlに通知) =================
+(function () {
+  let startX = 0, startY = 0, tracking = false;
+  const THRESHOLD = 60;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    tracking = true;
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    if (Math.abs(dx) > THRESHOLD && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      try {
+        window.parent.postMessage({ source: 'coachingpanel', type: 'swipe', direction: dx < 0 ? 'left' : 'right' }, window.location.origin);
+      } catch (e) {}
+    }
+  }, { passive: true });
+})();
+</script>
+</body>
+</html>

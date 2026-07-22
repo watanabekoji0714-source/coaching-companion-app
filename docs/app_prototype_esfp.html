@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>強み診断コンパニオン(試作)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    background: #f1efe8;
+    color: #2c2c2a;
+    display: flex;
+    justify-content: center;
+    padding: 24px 12px;
+  }
+  .screen {
+    width: 100%;
+    max-width: 380px;
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .header h1 { font-size:16px; font-weight:600; margin:0; }
+  .badge { font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:#e6f1fb; color:#0c447c; }
+  .trait-label { font-size:13px; font-weight:600; color:#5f5e5a; margin:14px 0 6px; }
+  label.rule {
+    display:flex; align-items:flex-start; gap:8px;
+    padding:8px 0; border-bottom:0.5px solid #d3d1c7; cursor:pointer;
+  }
+  label.rule input { margin-top:3px; }
+  label.rule span { font-size:14px; line-height:1.5; }
+  .footer {
+    display:flex; align-items:center; justify-content:space-between;
+    margin:16px 0; padding-top:12px; border-top:0.5px solid #d3d1c7;
+  }
+  .footer span { font-size:13px; color:#5f5e5a; }
+  button {
+    background:#0c447c; color:#fff; border:none; border-radius:8px;
+    padding:10px 18px; font-size:14px; font-weight:600; cursor:pointer;
+  }
+  button:disabled { background:#b4b2a9; cursor:not-allowed; }
+  .nudge {
+    display:none; background:#faeeda; border-radius:8px; padding:12px 14px; margin-bottom:14px;
+  }
+  .nudge p { font-size:13px; font-weight:600; color:#633806; margin:0 0 6px; }
+  .nudge div.rule-item { font-size:12px; color:#5f5e5a; padding:2px 0; }
+  .counts-title { font-size:13px; color:#5f5e5a; margin:12px 0 8px; border-top:0.5px solid #d3d1c7; padding-top:12px; }
+  .count-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .count-row .label { font-size:12px; color:#5f5e5a; width:52px; }
+  .bar-bg { flex:1; height:8px; background:#f1efe8; border-radius:4px; overflow:hidden; }
+  .bar-fill { height:100%; background:#378ADD; }
+  .count-row .num { font-size:12px; font-weight:600; width:18px; text-align:right; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="header">
+    <h1>今日のアクション</h1>
+    <span class="badge">ESFP</span>
+  </div>
+
+  <div id="rule-list"></div>
+
+  <div class="footer">
+    <span><span id="sel-count">0</span> / 3 選択中</span>
+    <button id="submit-btn" onclick="submitDay()" disabled>記録する</button>
+  </div>
+
+  <div id="nudge" class="nudge">
+    <p id="nudge-text"></p>
+    <div id="nudge-rules"></div>
+  </div>
+
+  <div class="counts-title">資質別カウント</div>
+  <div id="counts-panel"></div>
+</div>
+
+<script>
+const traitData = {
+  E:{name:'外向・E', rules:['今日、自分から誰か一人に話しかける','会話の中で、思ったことをその場で言葉にしてみる','一人の時間より人と過ごす時間を意識的に増やす']},
+  S:{name:'感覚・S', rules:['今日の判断を1つ、具体的な事実・データに基づいて行う','五感で気づいたこと(見た・聞いた・感じた)を1つメモする','抽象的な話を、具体例に置き換えて説明してみる']},
+  F:{name:'感情・F', rules:['今日の判断や発言が、周りの人にどう影響するか1つ考える','誰かの気持ちに共感する言葉を1つかける','自分の価値観に合っているかを基準に1つ選択する']},
+  P:{name:'知覚・P', rules:['今日、予定を1つあえて決めずに、その場の流れに任せてみる','新しい選択肢が出てきたら、1つ試してみる','計画を厳密に守るより、状況に応じて調整する場面を1つ作る']}
+};
+let counts = {E:0,S:0,F:0,P:0};
+let selected = [];
+
+function buildList(){
+  const el = document.getElementById('rule-list');
+  let html = '';
+  Object.keys(traitData).forEach(key=>{
+    html += `<p class="trait-label">${traitData[key].name}</p>`;
+    traitData[key].rules.forEach((r,i)=>{
+      const id = key+'-'+i;
+      html += `<label class="rule">
+        <input type="checkbox" class="rule-checkbox" id="${id}" onchange="toggle('${id}','${key}',this.checked)">
+        <span>${r}</span>
+      </label>`;
+    });
+  });
+  el.innerHTML = html;
+}
+
+function toggle(id, trait, checked){
+  if(checked){
+    if(selected.length>=3){ document.getElementById(id).checked=false; return; }
+    selected.push({id,trait});
+  } else {
+    selected = selected.filter(s=>s.id!==id);
+  }
+  updateFooter();
+}
+
+function updateFooter(){
+  document.getElementById('sel-count').textContent = selected.length;
+  document.getElementById('submit-btn').disabled = selected.length===0;
+  document.querySelectorAll('.rule-checkbox').forEach(cb=>{
+    cb.disabled = (!cb.checked && selected.length>=3);
+  });
+}
+
+function submitDay(){
+  if(selected.length===0) return;
+  selected.forEach(s=>{ counts[s.trait]++; });
+  selected = [];
+  document.querySelectorAll('.rule-checkbox').forEach(cb=>{cb.checked=false; cb.disabled=false;});
+  updateFooter();
+  renderCounts();
+  checkImbalance();
+}
+
+function renderCounts(){
+  const el = document.getElementById('counts-panel');
+  const max = Math.max(1, ...Object.values(counts));
+  let html = '';
+  Object.keys(counts).forEach(k=>{
+    const pct = Math.round(counts[k]/max*100);
+    html += `<div class="count-row">
+      <span class="label">${traitData[k].name}</span>
+      <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;"></div></div>
+      <span class="num">${counts[k]}</span>
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+function checkImbalance(){
+  const total = Object.values(counts).reduce((a,b)=>a+b,0);
+  const nudge = document.getElementById('nudge');
+  if(total<5){ nudge.style.display='none'; return; }
+  const avg = total/4;
+  let weakest = null, weakestCount = Infinity;
+  Object.keys(counts).forEach(k=>{
+    if(counts[k]<weakestCount){ weakestCount=counts[k]; weakest=k; }
+  });
+  if(weakestCount < avg*0.5){
+    nudge.style.display='block';
+    document.getElementById('nudge-text').textContent = '最近「'+traitData[weakest].name+'」のアクションが少なめです。試してみませんか？';
+    document.getElementById('nudge-rules').innerHTML = traitData[weakest].rules.map(r=>'<div class="rule-item">・'+r+'</div>').join('');
+  } else {
+    nudge.style.display='none';
+  }
+}
+
+buildList();
+renderCounts();
+</script>
+</body>
+</html>
